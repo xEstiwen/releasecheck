@@ -42,18 +42,30 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, baseURL s
 		_, _ = fmt.Fprintln(stderr, "usage: releasecheck [flags] owner/repo [tag]")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
-		return 2
+	// flag stops at the first argument that is not a flag, so keep parsing
+	// to accept "releasecheck owner/repo v1.0.0 -json" as well.
+	var pos []string
+	for rest := args; ; {
+		if err := fs.Parse(rest); err != nil {
+			return 2
+		}
+		if rest = fs.Args(); len(rest) == 0 {
+			break
+		}
+		pos, rest = append(pos, rest[0]), rest[1:]
 	}
 	if *showVersion {
 		_, _ = fmt.Fprintln(stdout, version)
 		return 0
 	}
-	if fs.NArg() < 1 || fs.NArg() > 2 {
+	if len(pos) < 1 || len(pos) > 2 {
 		fs.Usage()
 		return 2
 	}
-	repo, tag := fs.Arg(0), fs.Arg(1)
+	repo, tag := pos[0], ""
+	if len(pos) == 2 {
+		tag = pos[1]
+	}
 	if !repoRe.MatchString(repo) {
 		_, _ = fmt.Fprintf(stderr, "releasecheck: %q is not owner/name\n", repo)
 		return 2

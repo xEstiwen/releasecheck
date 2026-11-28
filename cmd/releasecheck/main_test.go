@@ -168,3 +168,24 @@ func TestTokenFromEnvironment(t *testing.T) {
 		t.Errorf("fallback = %q", got)
 	}
 }
+
+func TestFlagsMayFollowTheArguments(t *testing.T) {
+	srv := stableFake(t, false, false)
+	for name, args := range map[string][]string{
+		"after":       {"o/r", "v1.0.0", "-json"},
+		"in between":  {"o/r", "-platforms", "linux/amd64", "v1.0.0"},
+		"before":      {"-json", "o/r", "v1.0.0"},
+		"only a repo": {"o/r", "-json"},
+	} {
+		code, out, errOut := invoke(t, srv, args...)
+		if code != 0 {
+			t.Errorf("%s: exit %d, stderr %q", name, code, errOut)
+		}
+		if strings.Contains(strings.Join(args, " "), "-json") && !strings.Contains(out, `"repo": "o/r"`) {
+			t.Errorf("%s: -json was ignored: %s", name, out)
+		}
+	}
+	if code, _, _ := invoke(t, srv, "o/r", "v1.0.0", "extra", "-json"); code != 2 {
+		t.Errorf("three positional arguments: exit %d, want 2", code)
+	}
+}
